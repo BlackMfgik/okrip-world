@@ -4,7 +4,7 @@ export interface ServerConfig {
   ip: string;
   port: number;
   mapHref: string;
-  /** Шлях проксі Dynmap цього сервера; з нього береться окремий онлайн. */
+  /** Шлях проксі Dynmap цього сервера; з нього береться онлайн сервера й загальний. */
   dynmapPath: string;
   applicationsEnabled?: boolean;
 }

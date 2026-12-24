@@ -1,50 +1,25 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { SERVERS } from "@/features/servers/config";
+import { serverOnlineQuery } from "@/features/servers/hooks/use-server-online";
 
-interface McStatusResponse {
-  online: boolean;
-  players?: { online?: number };
+function sumOnline(results: UseQueryResult<number>[]) {
+  // Поки не відповіли всі сервери, сума була б неповною. isFetched лишається
+  // true і під час повторного запиту до недоступного сервера.
+  if (!results.every((result) => result.isFetched)) return { data: undefined };
+  const counts = results.flatMap((result) => result.data ?? []);
+  return {
+    data: counts.length
+      ? counts.reduce((total, count) => total + count, 0)
+      : undefined,
+  };
 }
 
-async function fetchStatus(host: string): Promise<McStatusResponse> {
-  const url = new URL(
-    `https://api.mcstatus.io/v2/status/java/${encodeURIComponent(host)}`,
-  );
-  url.searchParams.set("query", "false");
-  url.searchParams.set("timeout", "2");
-
-  const res = await fetch(url, { signal: AbortSignal.timeout(3_000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
-}
-
+/** Сума онлайну серверів; запити й кеш спільні з картками серверів. */
 export function useTotalOnline() {
-  const endpoints = [
-    ...new Map(
-      SERVERS.map((server) => {
-        const host = server.ip.trim();
-        return [host.toLowerCase(), host];
-      }),
-    ).values(),
-  ];
-
-  return useQuery({
-    queryKey: ["total-online", endpoints.map((host) => host.toLowerCase())],
-    retry: false,
-    queryFn: async () => {
-      const results = await Promise.allSettled(
-        endpoints.map((host) => fetchStatus(host)),
-      );
-      return results.reduce((total, result) => {
-        if (result.status === "fulfilled" && result.value.online) {
-          return total + (result.value.players?.online ?? 0);
-        }
-        return total;
-      }, 0);
-    },
-    refetchInterval: 30_000,
-    staleTime: 25_000,
+  return useQueries({
+    queries: SERVERS.map((server) => serverOnlineQuery(server.dynmapPath)),
+    combine: sumOnline,
   });
 }

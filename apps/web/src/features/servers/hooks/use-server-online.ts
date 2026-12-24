@@ -1,10 +1,10 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 
-// Сервери стоять за одним IP і портом, тож пінг адреси дає лише спільний онлайн.
-// Онлайн окремого сервера беремо з його Dynmap через проксі сайту: оновлення
-// світу містить currentcount — кількість гравців на цьому сервері.
+// Сервери стоять за одним проксі Velocity, тож пінг адреси дає лише спільний
+// онлайн разом з адмінами у ваніші. Онлайн сервера беремо з його Dynmap через
+// проксі сайту: currentcount не враховує гравців, схованих ваніш-плагіном.
 const DYNMAP_WORLD = "world";
 
 async function fetchServerOnline(dynmapPath: string): Promise<number> {
@@ -21,12 +21,16 @@ async function fetchServerOnline(dynmapPath: string): Promise<number> {
   return count;
 }
 
-export function useServerOnline(dynmapPath: string) {
-  return useQuery({
+export function serverOnlineQuery(dynmapPath: string) {
+  return queryOptions({
     queryKey: ["server-online", dynmapPath],
     queryFn: () => fetchServerOnline(dynmapPath),
     retry: false,
     refetchInterval: 30_000,
     staleTime: 25_000,
   });
+}
+
+export function useServerOnline(dynmapPath: string) {
+  return useQuery(serverOnlineQuery(dynmapPath));
 }
